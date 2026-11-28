@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tổng hợp - Các thuật toán Recommender</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;margin:24px;color:#222}
+    h1{font-size:24px;margin-bottom:8px}
+    h2{font-size:18px;margin-top:18px}
+    p{margin:6px 0}
+    .box{border:1px solid #e0e0e0;padding:12px;border-radius:6px;background:#fafafa}
+    dl{margin:8px 0}
+    dt{font-weight:700;margin-top:8px}
+    dd{margin-left:16px;margin-bottom:6px}
+    table{border-collapse:collapse;width:100%;margin-top:12px}
+    th,td{border:1px solid #ddd;padding:8px;text-align:left}
+    th{background:#f4f4f4}
+  </style>
+</head>
+<body>
+  <h1>Tổng hợp: Nguyên tắc, luồng xử lý và kết quả của các thuật toán</h1>
+  <p class="small">Bộ thuật toán: Weighted Rating (Simple), Content-based (TF-IDF + Cosine), User-based CF, Hybrid (kết hợp).</p>
+
+  <h2>1. Weighted Rating (Simple)</h2>
+  <div class="box">
+    <dl>
+      <dt>Nguyên tắc</dt>
+      <dd>Dùng thống kê (mean rating, số votes) để tính điểm 'weighted rating' (IMDB formula). Không cá nhân hóa — mọi user nhận cùng danh sách top-N.</dd>
+      <dt>Luồng xử lý</dt>
+      <dd>1) Tính rating_mean và rating_count cho mỗi film trên TRAIN.
+      <br>2) Lọc phim có ít vote (min_votes).
+      <br>3) Tính weighted_rating và sắp xếp giảm dần.
+      <br>4) Với một user: trả về top-k phim chưa xem (theo weighted_rating).</dd>
+      <dt>Kết quả mong đợi</dt>
+      <dd>Danh sách top-N phim phổ biến/tốt nhất theo thống kê. Không thay đổi theo user (trừ loại bỏ phim user đã xem).</dd>
+      <dt>Ưu / Nhược</dt>
+      <dd>Ưu: đơn giản, nhanh, minh bạch. Nhược: không cá nhân hóa, bỏ qua sở thích cá nhân.</dd>
+    </dl>
+  </div>
+
+  <h2>2. Content-based (TF‑IDF + Cosine)</h2>
+  <div class="box">
+    <dl>
+      <dt>Nguyên tắc</dt>
+      <dd>Biểu diễn phim bằng vector TF‑IDF trên metadata (genres), xây profile user từ phim user thích (rating >= threshold), tính cosine similarity giữa profile và phim khác.</dd>
+      <dt>Luồng xử lý</dt>
+      <dd>1) Tiền xử lý genres -> TF‑IDF ma trận phim.
+      <br>2) Với mỗi user: lấy phim user đánh giá cao, lấy trung bình có trọng số (rating) các vector TF‑IDF -> user profile.
+      <br>3) Tính similarity giữa profile và mọi phim, loại phim đã xem, trả về top-k.</dd>
+      <dt>Kết quả mong đợi</dt>
+      <dd>Danh sách phim có nội dung/thể loại tương tự phim user thích; dễ giải thích (dựa trên genres).</dd>
+      <dt>Ưu / Nhược</dt>
+      <dd>Ưu: cá nhân hóa, giải thích được; vận hành tốt khi metadata mạnh. Nhược: phụ thuộc chất lượng đặc trưng nội dung, không học từ hành vi người dùng chung (cold items vs popular items).</dd>
+    </dl>
+  </div>
+
+  <h2>3. User-based Collaborative Filtering (CF)</h2>
+  <div class="box">
+    <dl>
+      <dt>Nguyên tắc</dt>
+      <dd>Tìm user tương đồng (cosine trên hàng user của ma trận user×item) rồi dự đoán rating cho item dựa trên weighted average của neighbors.</dd>
+      <dt>Luồng xử lý</dt>
+      <dd>1) Xây ma trận user-item (sparse).
+      <br>2) Cho user u: tính similarity(u, *) với tất cả user khác (1 hàng) và chọn k láng giềng gần nhất.
+      <br>3) Dự đoán rating cho mỗi phim: tổng trọng số * rating_neighbor / tổng trọng số.
+      <br>4) Loại phim đã xem -> trả về top-k có predicted rating cao.</dd>
+      <dt>Kết quả mong đợi</dt>
+      <dd>Gợi ý dựa trên hành vi người dùng tương tự — có thể gợi ý phim khác thể loại nhưng được người giống bạn thích.</dd>
+      <dt>Ưu / Nhược</dt>
+      <dd>Ưu: khai thác mẫu hành vi cộng đồng, hiệu quả khi có nhiều ratings. Nhược: cold-start cho user mới hoặc item mới; tốn tính toán similarity với nhiều user nếu dữ liệu lớn.</dd>
+    </dl>
+  </div>
+
+  <h2>4. Hybrid (Content + CF)</h2>
+  <div class="box">
+    <dl>
+      <dt>Nguyên tắc</dt>
+      <dd>Kết hợp score từ Content-based và CF theo trọng số alpha: score = alpha * content_score + (1-alpha) * cf_score (chuẩn hóa về [0,1]).</dd>
+      <dt>Luồng xử lý</dt>
+      <dd>1) Tính content_score (dùng cache từ content model).
+      <br>2) Tính cf_score (predicted ratings từ CF).
+      <br>3) Chuẩn hóa và kết hợp theo alpha, loại phim đã xem -> top-k.</dd>
+      <dt>Kết quả mong đợi</dt>
+      <dd>Kết hợp ưu điểm: cá nhân hóa theo nội dung & hành vi cộng đồng; độ đa dạng có thể cao hơn CF thuần tuý.</dd>
+      <dt>Ưu / Nhược</dt>
+      <dd>Ưu: cân bằng giữa explainability và tận dụng thông tin cộng đồng. Nhược: cần điều chỉnh alpha; phức tạp hơn, cần cache để tối ưu hiệu năng.</dd>
+    </dl>
+  </div>
+
+  <h2>So sánh — giống & khác</h2>
+  <table>
+    <thead><tr><th>Góc nhìn</th><th>WeightedRating</th><th>Content-based</th><th>User-CF</th><th>Hybrid</th></tr></thead>
+    <tbody>
+      <tr><td>Personalization</td><td>Không</td><td>Có (theo content)</td><td>Có (theo hành vi)</td><td>Có (kết hợp)</td></tr>
+      <tr><td>Bắt nguồn thông tin</td><td>Toàn bộ catalog (global stats)</td><td>Metadata phim (genres)</td><td>Hành vi user (ratings)</td><td>Cả 2</td></tr>
+      <tr><td>Giải thích được</td><td>Có (popular)</td><td>Có (tương đồng nội dung)</td><td>Ít (dựa trên neighbors)</td><td>Trung bình</td></tr>
+      <tr><td>Cold-start user</td><td>Không vấn đề</td><td>Cần một ít rated items (để profile)</td><td>Problematic</td><td>Giảm nhẹ nếu content hỗ trợ</td></tr>
+      <tr><td>Cold-start item</td><td>Yêu cầu đủ rating</td><td>Có nếu metadata có sẵn</td><td>Vấn đề</td><td>Giảm nhẹ nếu content hỗ trợ</td></tr>
+      <tr><td>Chi phí tính toán</td><td>Rất thấp</td><td>Trung bình (tfidf + similarity một hàng)</td><td>Cao nếu nhiều user (similarity)</td><td>Cao nhất (cần 2 model + combine)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Khi nào dùng cái nào?</h2>
+  <ul>
+    <li>Muốn demo nhanh / baseline: WeightedRating.</li>
+    <li>Có metadata chất lượng và muốn gợi ý theo sở thích: Content-based.</li>
+    <li>Có nhiều ratings, muốn tận dụng hành vi cộng đồng: User-CF.</li>
+    <li>Muốn cân bằng và đạt hiệu quả tổng quát: Hybrid (tùy chỉnh alpha).</li>
+  </ul>
+
+  <p>File này có thể được mở trực tiếp: <a href="./index.html">Quay về giao diện</a>.</p>
+</body>
+</html>
